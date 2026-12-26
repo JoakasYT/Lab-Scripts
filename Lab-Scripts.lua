@@ -1,6 +1,6 @@
 -- SpecTurne Key Gate (keys do gerador)
 
-local MAIN_URL = "" -- link raw do seu script principal
+local MAIN_URL = "loadstring(game:HttpGet("https://raw.githubusercontent.com/JoakasYT/Lab-Scripts/refs/heads/main/Lab-Scripts.lua"))()"
 local SECRET = "st-9fQ2-lab-7xKp"
 
 local function validKey(k)
