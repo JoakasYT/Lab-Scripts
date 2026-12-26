@@ -1,8 +1,17 @@
--- SpecTurne Key Gate — puxa o Lab-Scripts após validar a key
--- Keys aceitas: MK00MOD ou 00MK
+-- SpecTurne Key Gate (keys do gerador)
 
-local KEYS = { MK00MOD = true, ["00MK"] = true }
-local SCRIPT_URL = "https://raw.githubusercontent.com/JoakasYT/Lab-Scripts/refs/heads/main/Lab-Scripts.lua"
+local MAIN_URL = "" -- link raw do seu script principal
+local SECRET = "st-9fQ2-lab-7xKp"
+
+local function validKey(k)
+  local day, rand, sig = k:upper():match("^ST%-(%d+)%-(%d+)%-(%d+)$")
+  if not day or tonumber(day) < math.floor(os.time() / 86400) then return false end
+  local h = 7
+  for _, c in ipairs({ string.byte(SECRET .. day .. "-" .. rand .. SECRET, 1, -1) }) do
+    h = (h * 131 + c) % 1000000007
+  end
+  return tostring(h) == sig
+end
 
 local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
@@ -217,7 +226,7 @@ local function prompt_key()
       status.Text = "Informe a chave."
       return
     end
-    if KEYS[txt] then
+    if validKey(txt) then
       passed = true
       status.TextColor3 = Color3.fromRGB(95, 230, 115)
       status.Text = "Acesso liberado. Carregando..."
@@ -253,5 +262,9 @@ local function prompt_key()
 end
 
 if prompt_key() then
-  loadstring(game:HttpGet("https://raw.githubusercontent.com/JoakasYT/Lab-Scripts/refs/heads/main/Lab-Scripts.lua"))()
+  if MAIN_URL == "" then
+    warn("SpecTurne: key aceita. Preencha MAIN_URL com o seu script principal.")
+  else
+    loadstring(game:HttpGet(MAIN_URL))()
+  end
 end
