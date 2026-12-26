@@ -1,6 +1,7 @@
 -- SpecTurne Key Gate (keys do gerador)
 
-local MAIN_URL = "loadstring(game:HttpGet("https://raw.githubusercontent.com/JoakasYT/Lab-Scripts/refs/heads/main/Lab-Scripts.lua"))()"
+local MAIN_URL = "https://raw.githubusercontent.com/JoakasYT/Lab-Scripts/refs/heads/main/Lab-Scripts.lua" -- link raw do seu script principal
+local KEY_FILE = "SpecTurne_key.txt" -- key salva no aparelho
 local SECRET = "st-9fQ2-lab-7xKp"
 
 local function validKey(k)
@@ -11,6 +12,21 @@ local function validKey(k)
     h = (h * 131 + c) % 1000000007
   end
   return tostring(h) == sig
+end
+
+local function loadSavedKey()
+  local ok, k = pcall(function()
+    if isfile and isfile(KEY_FILE) then return readfile(KEY_FILE) end
+  end)
+  if ok and type(k) == "string" then
+    k = k:gsub("%s", "")
+    if validKey(k) then return k end
+  end
+end
+
+local function saveKey(k)
+  local ok = pcall(function() writefile(KEY_FILE, k) end)
+  if not ok then warn("SpecTurne: seu executor não deixou salvar a key.") end
 end
 
 local Players = game:GetService("Players")
@@ -228,6 +244,7 @@ local function prompt_key()
     end
     if validKey(txt) then
       passed = true
+      saveKey(txt)
       status.TextColor3 = Color3.fromRGB(95, 230, 115)
       status.Text = "Acesso liberado. Carregando..."
       confirm.Text = "Aguarde..."
@@ -261,10 +278,17 @@ local function prompt_key()
   return passed
 end
 
-if prompt_key() then
-  if MAIN_URL == "" then
-    warn("SpecTurne: key aceita. Preencha MAIN_URL com o seu script principal.")
-  else
-    loadstring(game:HttpGet(MAIN_URL))()
+local function loadMain()
+  local ok, src = pcall(function() return game:HttpGet(MAIN_URL) end)
+  if not ok then return warn("SpecTurne: não consegui baixar o script: " .. tostring(src)) end
+  if src:find("SpecTurneAuth", 1, true) then
+    return warn("SpecTurne: o link ainda tem a tela de key. Coloque o script principal nele.")
   end
+  local fn, err = loadstring(src)
+  if not fn then return warn("SpecTurne: erro no script: " .. tostring(err)) end
+  fn()
+end
+
+if loadSavedKey() or prompt_key() then
+  loadMain()
 end
