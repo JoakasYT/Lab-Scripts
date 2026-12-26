@@ -1,159 +1,99 @@
--- ===================== SISTEMA DE KEY =====================
--- arquivo Lab-Scripts.lua: pede a key e baixa o Hub.lua
-do
- local Players=game:GetService("Players")
- local PG=Players.LocalPlayer:WaitForChild("PlayerGui")
- local SECRET="st-9fQ2-lab-7xKp" -- igual ao do site
- local FILE="specturne_key.txt"
- local HUB_URL="https://raw.githubusercontent.com/JoakasYT/Lab-Scripts/refs/heads/main/Hub.lua"
+-- loader_local.lua — teste rápido: valida MK00MOD localmente e executa o Lab-Scripts
+local KEY = "MK00MOD"
+local SCRIPT_URL = "https://raw.githubusercontent.com/JoakasYT/Lab-Scripts/refs/heads/main/Lab-Scripts.lua"
 
- local function sign(s)
-  local text=SECRET..s..SECRET
-  local h=7
-  for i=1,#text do
-   h=(h*131+string.byte(text,i))%1000000007
-  end
-  return string.format("%d",h)
- end
+local HttpService = game:GetService("HttpService")
+local Players = game:GetService("Players")
 
- local function check(key)
-  key=string.gsub(key or "","%s+","")
-  local day,rand,sig=string.match(key,"^ST%-(%d+)%-(%d+)%-(%d+)$")
-  if not day or sign(day.."-"..rand)~=sig then
-   return false,"key inválida"
-  end
-  local left=tonumber(day)-math.floor(os.time()/86400)
-  if left<0 then return false,"key expirada" end
-  return true,key
- end
+local function prompt_key()
+  local gui = Instance.new("ScreenGui")
+  gui.Name = "SystemNotice"
+  gui.ResetOnSpawn = false
+  gui.IgnoreGuiInset = true
+  gui.DisplayOrder = 999
+  gui.Parent = game:GetService("CoreGui") or Players.LocalPlayer:WaitForChild("PlayerGui")
 
- local function openHub()
-  _G.SPECTURNE_UNLOAD=nil
-  local ok,err=pcall(function()
-   local fn,problem=loadstring(game:HttpGet(HUB_URL))
-   assert(fn,problem)
-   fn()
+  local dim = Instance.new("Frame")
+  dim.Size = UDim2.new(1, 0, 1, 0)
+  dim.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
+  dim.BackgroundTransparency = 0.45
+  dim.BorderSizePixel = 0
+  dim.Parent = gui
+
+  local panel = Instance.new("Frame")
+  panel.Size = UDim2.new(0, 380, 0, 210)
+  panel.Position = UDim2.new(0.5, -190, 0.5, -105)
+  panel.BackgroundColor3 = Color3.fromRGB(26, 27, 32)
+  panel.BorderSizePixel = 0
+  panel.Parent = gui
+  Instance.new("UICorner", panel).CornerRadius = UDim.new(0, 10)
+
+  local title = Instance.new("TextLabel")
+  title.Size = UDim2.new(1, -36, 0, 36)
+  title.Position = UDim2.new(0, 18, 0, 12)
+  title.BackgroundTransparency = 1
+  title.Text = "Verificação de sessão"
+  title.TextColor3 = Color3.fromRGB(238, 240, 245)
+  title.TextXAlignment = Enum.TextXAlignment.Left
+  title.Font = Enum.Font.GothamMedium
+  title.TextSize = 16
+  title.Parent = panel
+
+  local box = Instance.new("TextBox")
+  box.Size = UDim2.new(1, -36, 0, 40)
+  box.Position = UDim2.new(0, 18, 0, 86)
+  box.BackgroundColor3 = Color3.fromRGB(18, 19, 23)
+  box.TextColor3 = Color3.fromRGB(238, 240, 245)
+  box.PlaceholderText = "Chave de acesso"
+  box.Text = ""
+  box.Font = Enum.Font.Gotham
+  box.TextSize = 14
+  box.Parent = panel
+  Instance.new("UICorner", box).CornerRadius = UDim.new(0, 6)
+
+  local confirm = Instance.new("TextButton")
+  confirm.Size = UDim2.new(0, 120, 0, 38)
+  confirm.Position = UDim2.new(1, -132, 1, -52)
+  confirm.BackgroundColor3 = Color3.fromRGB(46, 132, 214)
+  confirm.Text = "Confirmar"
+  confirm.TextColor3 = Color3.fromRGB(255, 255, 255)
+  confirm.Font = Enum.Font.GothamMedium
+  confirm.TextSize = 14
+  confirm.Parent = panel
+  Instance.new("UICorner", confirm).CornerRadius = UDim.new(0, 6)
+
+  local status = Instance.new("TextLabel")
+  status.Size = UDim2.new(1, -36, 0, 18)
+  status.Position = UDim2.new(0, 18, 0, 132)
+  status.BackgroundTransparency = 1
+  status.Text = ""
+  status.TextColor3 = Color3.fromRGB(230, 90, 90)
+  status.TextXAlignment = Enum.TextXAlignment.Left
+  status.Font = Enum.Font.Gotham
+  status.TextSize = 12
+  status.Parent = panel
+
+  local done, result = false, nil
+  confirm.MouseButton1Click:Connect(function()
+    if box.Text == KEY then
+      result = true
+      done = true
+      gui:Destroy()
+    else
+      status.Text = "Chave inválida."
+    end
   end)
-  if not ok then
-   warn("[SpecTurne] hub falhou: "..tostring(err))
-   local hint=Instance.new("Hint")
-   hint.Text="hub falhou: "..tostring(err)
-   hint.Parent=workspace
-   task.delay(15,function() hint:Destroy() end)
-  end
- end
-
- -- key salva ainda válida: abre direto
- if readfile and isfile then
-  local ok,saved=pcall(function()
-   return isfile(FILE) and readfile(FILE) or nil
+  box.FocusLost:Connect(function(enter)
+    if enter then confirm.MouseButton1Click:Fire() end
   end)
-  if ok and saved and check(saved) then
-   openHub()
-   return
-  end
- end
 
- local old=PG:FindFirstChild("SpecTurneKey")
- if old then old:Destroy() end
+  while not done do task.wait(0.05) end
+  return result
+end
 
- local gui=Instance.new("ScreenGui")
- gui.Name="SpecTurneKey"
- gui.ResetOnSpawn=false
- gui.IgnoreGuiInset=true
- gui.DisplayOrder=10000
- gui.Parent=PG
- _G.SPECTURNE_UNLOAD=function() gui:Destroy() end
-
- local function make(class,props,parent)
-  local o=Instance.new(class)
-  for k,v in pairs(props) do o[k]=v end
-  if o:IsA("GuiObject") then
-   o.BorderSizePixel=0
-   Instance.new("UICorner",o).CornerRadius=UDim.new(0,9)
-  end
-  o.Parent=parent
-  return o
- end
-
- local box=make("Frame",{
-  AnchorPoint=Vector2.new(0.5,0.5),
-  Position=UDim2.new(0.5,0,0.5,0),
-  Size=UDim2.new(0,320,0,200),
-  BackgroundColor3=Color3.fromRGB(45,45,52),
- },gui)
-
- make("TextLabel",{
-  Size=UDim2.new(1,-60,0,42),
-  Position=UDim2.new(0,16,0,4),
-  BackgroundTransparency=1,
-  Text="SpecTurne • Key",
-  TextColor3=Color3.fromRGB(255,255,255),
-  TextXAlignment=Enum.TextXAlignment.Left,
-  Font=Enum.Font.GothamBlack,
-  TextSize=18,
- },box)
-
- local close=make("TextButton",{
-  Size=UDim2.new(0,30,0,30),
-  Position=UDim2.new(1,-40,0,10),
-  BackgroundColor3=Color3.fromRGB(120,60,68),
-  Text="x",
-  TextColor3=Color3.fromRGB(255,255,255),
-  Font=Enum.Font.GothamBold,
-  TextSize=14,
- },box)
-
- local input=make("TextBox",{
-  Size=UDim2.new(1,-32,0,40),
-  Position=UDim2.new(0,16,0,56),
-  BackgroundColor3=Color3.fromRGB(28,28,34),
-  PlaceholderText="cole sua key aqui",
-  Text="",
-  ClearTextOnFocus=false,
-  TextColor3=Color3.fromRGB(240,240,245),
-  Font=Enum.Font.Code,
-  TextSize=13,
- },box)
-
- local go=make("TextButton",{
-  Size=UDim2.new(1,-32,0,40),
-  Position=UDim2.new(0,16,0,108),
-  BackgroundColor3=Color3.fromRGB(95,180,115),
-  Text="Ativar",
-  TextColor3=Color3.fromRGB(255,255,255),
-  Font=Enum.Font.GothamBold,
-  TextSize=14,
- },box)
-
- local status=make("TextLabel",{
-  Size=UDim2.new(1,-32,0,30),
-  Position=UDim2.new(0,16,0,158),
-  BackgroundTransparency=1,
-  Text="",
-  TextColor3=Color3.fromRGB(200,200,210),
-  Font=Enum.Font.Gotham,
-  TextSize=12,
- },box)
-
- local done=false
- go.Activated:Connect(function()
-  if done then return end
-  local ok,result=check(input.Text)
-  if not ok then
-   status.Text=result
-   return
-  end
-  done=true
-  if writefile then pcall(writefile,FILE,result) end
-  status.Text="key ativada"
-  task.wait(0.4)
-  gui:Destroy()
-  openHub()
- end)
-
- close.Activated:Connect(function()
-  gui:Destroy()
-  _G.SPECTURNE_UNLOAD=nil
- end)
+if prompt_key() then
+  local body = game:HttpGet(SCRIPT_URL)
+  loadstring(body)()
+else
+  warn("[Auth] acesso negado")
 end
