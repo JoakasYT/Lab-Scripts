@@ -1,7 +1,7 @@
 -- SpecTurne Key Gate (keys do gerador)
 
-local MAIN_URL = "https://raw.githubusercontent.com/JoakasYT/Lab-Scripts/refs/heads/main/Lab-Scripts.lua" -- link raw do seu script principal
-local KEY_FILE = "SpecTurne_key.txt" -- key salva no aparelho
+local KEY_FILE = "specturne_key.txt"
+
 local SECRET = "st-9fQ2-lab-7xKp"
 
 local function validKey(k)
@@ -12,21 +12,6 @@ local function validKey(k)
     h = (h * 131 + c) % 1000000007
   end
   return tostring(h) == sig
-end
-
-local function loadSavedKey()
-  local ok, k = pcall(function()
-    if isfile and isfile(KEY_FILE) then return readfile(KEY_FILE) end
-  end)
-  if ok and type(k) == "string" then
-    k = k:gsub("%s", "")
-    if validKey(k) then return k end
-  end
-end
-
-local function saveKey(k)
-  local ok = pcall(function() writefile(KEY_FILE, k) end)
-  if not ok then warn("SpecTurne: seu executor não deixou salvar a key.") end
 end
 
 local Players = game:GetService("Players")
@@ -243,8 +228,8 @@ local function prompt_key()
       return
     end
     if validKey(txt) then
+      pcall(function() writefile(KEY_FILE, txt) end)
       passed = true
-      saveKey(txt)
       status.TextColor3 = Color3.fromRGB(95, 230, 115)
       status.Text = "Acesso liberado. Carregando..."
       confirm.Text = "Aguarde..."
@@ -278,17 +263,111 @@ local function prompt_key()
   return passed
 end
 
-local function loadMain()
-  local ok, src = pcall(function() return game:HttpGet(MAIN_URL) end)
-  if not ok then return warn("SpecTurne: não consegui baixar o script: " .. tostring(src)) end
-  if src:find("SpecTurneAuth", 1, true) then
-    return warn("SpecTurne: o link ainda tem a tela de key. Coloque o script principal nele.")
-  end
-  local fn, err = loadstring(src)
-  if not fn then return warn("SpecTurne: erro no script: " .. tostring(err)) end
-  fn()
+-- usa a key salva neste aparelho, se ainda for valida
+local function savedKey()
+  local ok, k = pcall(function() return readfile(KEY_FILE) end)
+  return ok and type(k) == "string" and validKey(k)
 end
 
-if loadSavedKey() or prompt_key() then
-  loadMain()
+local function open_menu()
+  local Players = game:GetService("Players")
+  local Lighting = game:GetService("Lighting")
+  local RunService = game:GetService("RunService")
+  local TeleportService = game:GetService("TeleportService")
+  local player = Players.LocalPlayer
+  local parent = (gethui and gethui()) or game:GetService("CoreGui")
+
+  local env = getgenv and getgenv() or _G
+  if env.SpecTurneClose then env.SpecTurneClose() end
+
+  local gui = Instance.new("ScreenGui")
+  gui.Name, gui.ResetOnSpawn, gui.Parent = "SpecTurneMenu", false, parent
+
+  local function button(text, x, y, w, holder)
+    local b = Instance.new("TextButton")
+    b.Position, b.Size = UDim2.fromOffset(x, y), UDim2.fromOffset(w, 36)
+    b.Text, b.Font, b.TextSize = text, Enum.Font.GothamMedium, 14
+    b.TextColor3, b.BorderSizePixel = Color3.new(1, 1, 1), 0
+    b.BackgroundColor3 = Color3.fromRGB(56, 56, 66)
+    b.Parent = holder
+    Instance.new("UICorner", b)
+    return b
+  end
+
+  local open = button("ST", 8, 90, 44, gui)
+  local panel = Instance.new("Frame")
+  panel.Position, panel.Size = UDim2.fromOffset(60, 60), UDim2.fromOffset(200, 222)
+  panel.BackgroundColor3 = Color3.fromRGB(36, 36, 44)
+  panel.Parent = gui
+  Instance.new("UICorner", panel)
+  open.Activated:Connect(function() panel.Visible = not panel.Visible end)
+
+  local restore = {}
+  local function toggle(name, y, turnOn)
+    local b = button(name .. ": OFF", 10, y, 180, panel)
+    b.Activated:Connect(function()
+      if restore[name] then
+        restore[name]()
+        restore[name] = nil
+      else
+        restore[name] = turnOn()
+      end
+      b.Text = name .. (restore[name] and ": ON" or ": OFF")
+    end)
+  end
+
+  local function setProps(object, props)
+    local before = {}
+    for k, v in pairs(props) do before[k], object[k] = object[k], v end
+    return function()
+      for k, v in pairs(before) do object[k] = v end
+    end
+  end
+
+  toggle("Claridade", 10, function()
+    return setProps(Lighting, { Brightness = 2, ClockTime = 14, Ambient = Color3.fromRGB(170, 170, 170) })
+  end)
+
+  toggle("Modo FPS", 52, function()
+    local undo = { setProps(Lighting, { GlobalShadows = false }) }
+    for _, o in ipairs(workspace:GetDescendants()) do
+      if o:IsA("ParticleEmitter") or o:IsA("Trail") then
+        table.insert(undo, setProps(o, { Enabled = false }))
+      end
+    end
+    return function()
+      for _, f in ipairs(undo) do pcall(f) end
+    end
+  end)
+
+  toggle("Mostrar FPS", 94, function()
+    local label = button("FPS", 60, 14, 90, gui)
+    local frames, last = 0, os.clock()
+    local conn = RunService.RenderStepped:Connect(function()
+      frames += 1
+      if os.clock() - last >= 1 then
+        label.Text, frames, last = frames .. " FPS", 0, os.clock()
+      end
+    end)
+    return function()
+      conn:Disconnect()
+      label:Destroy()
+    end
+  end)
+
+  button("Reentrar", 10, 136, 180, panel).Activated:Connect(function()
+    TeleportService:Teleport(game.PlaceId, player)
+  end)
+
+  local function close()
+    for _, f in pairs(restore) do pcall(f) end
+    gui:Destroy()
+    env.SpecTurneClose = nil
+  end
+  env.SpecTurneClose = close
+  button("Fechar", 10, 178, 180, panel).Activated:Connect(close)
+end
+
+if savedKey() or prompt_key() then
+  open_menu()
 end
